@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Solar System 3D</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#000;color:#fff;font-family:'Segoe UI',Arial,sans-serif;overflow:hidden;width:100vw;height:100vh}
+  canvas{display:block}
+
+  #controls{
+    position:fixed;top:14px;left:14px;
+    background:rgba(8,12,28,0.88);
+    border:1px solid rgba(100,160,255,0.35);
+    border-radius:14px;padding:16px 18px;width:275px;
+    backdrop-filter:blur(12px);z-index:100;user-select:none
+  }
+  #controls h1{font-size:17px;font-weight:700;color:#7ec8ff;text-align:center;
+    margin-bottom:14px;letter-spacing:2px;text-transform:uppercase}
+
+  .row{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+  .lbl{font-size:11.5px;color:#aac4e8;min-width:72px}
+  .val{font-size:11.5px;color:#7ec8ff;min-width:46px;text-align:right}
+
+  input[type=range]{-webkit-appearance:none;flex:1;height:4px;
+    background:linear-gradient(to right,#3a7bd5,#7ec8ff);border-radius:4px;outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;
+    width:13px;height:13px;background:#7ec8ff;border-radius:50%;box-shadow:0 0 6px #7ec8ff}
+
+  hr.div{border:none;border-top:1px solid rgba(100,160,255,0.15);margin:10px 0}
+
+  .brow{display:flex;gap:7px;margin-top:5px;flex-wrap:wrap}
+  button{flex:1;padding:7px 8px;border:1px solid rgba(126,200,255,0.38);
+    background:rgba(25,55,115,0.6);color:#7ec8ff;font-size:11.5px;
+    border-radius:8px;cursor:pointer;transition:all .2s;letter-spacing:.3px}
+  button:hover{background:rgba(60,120,210,.7);box-shadow:0 0 8px rgba(126,200,255,.5)}
+  button.on{background:rgba(126,200,255,.22);box-shadow:0 0 9px rgba(126,200,255,.6)}
+
+  #tip{position:fixed;pointer-events:none;
+    background:rgba(8,12,28,0.92);border:1px solid rgba(126,200,255,0.5);
+    border-radius:10px;padding:10px 14px;font-size:12.5px;line-height:1.7;
+    display:none;z-index:200;min-width:172px;backdrop-filter:blur(8px)}
+  #tip .tn{font-size:15px;font-weight:700;color:#7ec8ff;margin-bottom:3px}
+  #tip .tr{color:#c0d8f0;font-size:11.5px}
+
+  #flab{position:fixed;top:14px;left:50%;transform:translateX(-50%);
+    background:rgba(8,12,28,0.8);border:1px solid rgba(126,200,255,0.35);
+    border-radius:20px;padding:5px 18px;font-size:13px;color:#7ec8ff;
+    display:none;z-index:100;backdrop-filter:blur(6px)}
+
+  #legend{position:fixed;bottom:14px;right:14px;
+    background:rgba(8,12,28,0.82);border:1px solid rgba(100,160,255,0.22);
+    border-radius:12px;padding:11px 15px;z-index:100;backdrop-filter:blur(10px)}
+  #legend h3{color:#7ec8ff;margin-bottom:7px;font-size:11.5px;letter-spacing:1px;text-transform:uppercase}
+  .li{display:flex;align-items:center;gap:7px;margin-bottom:4px;color:#c0d8f0;font-size:11.5px}
+  .ld{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+  #hints{position:fixed;bottom:14px;left:14px;
+    color:rgba(150,180,220,0.6);font-size:11px;line-height:1.9;z-index:100}
+</style>
+</head>
+<body>
+
+<div id="controls">
+  <h1>&#9728; Solar System</h1>
+  <div class="row">
+    <span class="lbl">&#9889; Speed</span>
+    <input type="range" id="spdSlider" min="0" max="100" value="18" step="1"/>
+    <span class="val" id="spdVal">1x</span>
+  </div>
+  <div class="row">
+    <span class="lbl">&#128301; Zoom</span>
+    <input type="range" id="zoomSlider" min="80" max="3000" value="600" step="10"/>
+    <span class="val" id="zoomVal">600</span>
+  </div>
+  <div class="row">
+    <span class="lbl">&#128208; Tilt</span>
+    <input type="range" id="tiltSlider" min="5" max="89" value="28" step="1"/>
+    <span class="val" id="tiltVal">28 deg</span>
+  </div>
+  <hr class="div"/>
+  <div class="brow">
+    <button id="btnPause" onclick="togglePause()">&#9208; Pause</button>
+    <button onclick="resetView()">&#128260; Reset</button>
+  </div>
+  <div class="brow" style="margin-top:8px">
+    <button id="btnOrb" class="on" onclick="toggleOrbits()">Orbits</button>
+    <button id="btnLbl" class="on" onclick="toggleLabels()">Labels</button>
+    <button onclick="topView()">Top View</button>
+  </div>
+</div>
+
+<div id="flab"></div>
+
+<div id="tip">
+  <div class="tn" id="tName"></div>
+  <div class="tr" id="tDist"></div>
+  <div class="tr" id="tPer"></div>
+  <div class="tr" id="tDia"></div>
+  <div class="tr" id="tSpd"></div>
+</div>
+
+<div id="hints">
+  Left-drag: Rotate &nbsp;|&nbsp; Scroll: Zoom &nbsp;|&nbsp; Right-drag: Pan<br>
+  Click planet to follow &nbsp;|&nbsp; Double-click to release focus
+</div>
+
+<div id="legend"><h3>Planets</h3><div id="legItems"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+
+<script>
+// ---- Inline OrbitControls (compatible with r134) ----
+THREE.OrbitControls = function(object, domElement) {
+  this.object = object;
+  this.domElement = (domElement !== undefined) ? domElement : document;
+  this.enabled = true;
+  this.target = new THREE.Vector3();
+  this.minDistance = 0; this.maxDistance = Infinity;
+  this.minPolarAngle = 0; this.maxPolarAngle = Math.PI;
+  this.enableDamping = false; this.dampingFactor = 0.05;
+  this.enableZoom = true; this.zoomSpeed = 1.0;
+  this.enableRotate = true; this.rotateSpeed = 1.0;
+  this.enablePan = true; this.panSpeed = 1.0;
+  this.screenSpacePanning = true;
+
+  var scope = this;
+  var STATE = { NONE:-1, ROTATE:0, DOLLY:1, PAN:2 };
+  var state = STATE.NONE;
+  var spherical = new THREE.Spherical();
+  var sphericalDelta = new THREE.Spherical();
+  var scale = 1;
+  var panOffset = new THREE.Vector3();
+  var rotateStart=new THREE.Vector2(),rotateEnd=new THREE.Vector2(),rotateDelta=new THREE.Vector2();
+  var panStart=new THREE.Vector2(),panEnd=new THREE.Vector2(),panDelta=new THREE.Vector2();
+  var dollyStart=new THREE.Vector2(),dollyEnd=new THREE.Vector2(),dollyDelta=new THREE.Vector2();
+
+  function getZoomScale(){ return Math.pow(0.95,scope.zoomSpeed); }
+  function rotateLeft(a){ sphericalDelta.theta-=a; }
+  function rotateUp(a){ sphericalDelta.phi-=a; }
+
+  var panLeft=(function(){
+    var v=new THREE.Vector3();
+    return function(dist,m){ v.setFromMatrixColumn(m,0); v.multiplyScalar(-dist); panOffset.add(v); };
+  })();
+  var panUp=(function(){
+    var v=new THREE.Vector3();
+    return function(dist,m){
+      if(scope.screenSpacePanning) v.setFromMatrixColumn(m,1);
+      else { v.setFromMatrixColumn(m,0); v.crossVectors(scope.object.up,v); }
+      v.multiplyScalar(dist); panOffset.add(v);
+    };
+  })();
+  var doPan=(function(){
+    var offset=new THREE.Vector3();
+    return function(dx,dy){
+      var el=scope.domElement;
+      var pos=scope.object.position;
+      offset.copy(pos).sub(scope.target);
+      var td=offset.length()*Math.tan((scope.object.fov/2)*Math.PI/180);
+      panLeft(2*dx*td/el.clientHeight,scope.object.matrix);
+      panUp(2*dy*td/el.clientHeight,scope.object.matrix);
+    };
+  })();
+
+  function onMouseDown(e){
+    if(!scope.enabled) return;
+    switch(e.button){
+      case 0: rotateStart.set(e.clientX,e.clientY); state=STATE.ROTATE; break;
+      case 1: dollyStart.set(e.clientX,e.clientY); state=STATE.DOLLY; break;
+      case 2: panStart.set(e.clientX,e.clientY); state=STATE.PAN; break;
+    }
+    document.addEventListener('mousemove',onMouseMove,false);
+    document.addEventListener('mouseup',onMouseUp,false);
+  }
+  function onMouseMove(e){
+    if(!scope.enabled) return;
+    var el=scope.domElement;
+    if(state===STATE.ROTATE){
+      rotateEnd.set(e.clientX,e.clientY);
+      rotateDelta.subVectors(rotateEnd,rotateStart).multiplyScalar(scope.rotateSpeed);
+      rotateLeft(2*Math.PI*rotateDelta.x/el.clientHeight);
+      rotateUp(2*Math.PI*rotateDelta.y/el.clientHeight);
+      rotateStart.copy(rotateEnd);
+    } else if(state===STATE.DOLLY){
+      dollyEnd.set(e.clientX,e.clientY);
+      dollyDelta.subVectors(dollyEnd,dollyStart);
+      if(dollyDelta.y>0) scale/=getZoomScale(); else if(dollyDelta.y<0) scale*=getZoomScale();
+      dollyStart.copy(dollyEnd);
+    } else if(state===STATE.PAN){
+      panEnd.set(e.clientX,e.clientY);
+      panDelta.subVectors(panEnd,panStart).multiplyScalar(scope.panSpeed);
+      doPan(panDelta.x,panDelta.y);
+      panStart.copy(panEnd);
+    }
+    scope.update();
+  }
+  function onMouseUp(){ document.removeEventListener('mousemove',onMouseMove,false); document.removeEventListener('mouseup',onMouseUp,false); state=STATE.NONE; }
+  function onWheel(e){
+    if(!scope.enabled||!scope.enableZoom) return;
+    e.preventDefault(); e.stopPropagation();
+    if(e.deltaY<0) scale*=getZoomScale(); else scale/=getZoomScale();
+    scope.update();
+  }
+  function onContextMenu(e){ if(scope.enabled) e.preventDefault(); }
+
+  scope.domElement.addEventListener('contextmenu',onContextMenu,false);
+  scope.domElement.addEventListener('mousedown',onMouseDown,false);
+  scope.domElement.addEventListener('wheel',onWheel,{passive:false});
+
+  this.update=(function(){
+    var offset=new THREE.Vector3();
+    var quat=new THREE.Quaternion().setFromUnitVectors(object.up,new THREE.Vector3(0,1,0));
+    var quatInv=quat.clone().invert();
+    return function(){
+      var pos=scope.object.position;
+      offset.copy(pos).sub(scope.target);
+      offset.applyQuaternion(quat);
+      spherical.setFromVector3(offset);
+      if(scope.enableDamping){
+        spherical.theta+=sphericalDelta.theta*scope.dampingFactor;
+        spherical.phi+=sphericalDelta.phi*scope.dampingFactor;
+      } else {
+        spherical.theta+=sphericalDelta.theta;
+        spherical.phi+=sphericalDelta.phi;
+      }
+      spherical.phi=Math.max(scope.minPolarAngle,Math.min(scope.maxPolarAngle,spherical.phi));
+      spherical.makeSafe();
+      spherical.radius*=scale;
+      spherical.radius=Math.max(scope.minDistance,Math.min(scope.maxDistance,spherical.radius));
+      if(scope.enableDamping){
+        scope.target.addScaledVector(panOffset,scope.dampingFactor);
+      } else {
+        scope.target.add(panOffset);
+      }
+      offset.setFromSpherical(spherical);
+      offset.applyQuaternion(quatInv);
+      pos.copy(scope.target).add(offset);
+      scope.object.lookAt(scope.target);
+      if(scope.enableDamping){
+        sphericalDelta.theta*=(1-scope.dampingFactor);
+        sphericalDelta.phi*=(1-scope.dampingFactor);
+        panOffset.multiplyScalar(1-scope.dampingFactor);
+      } else {
+        sphericalDelta.set(0,0,0);
+        panOffset.set(0,0,0);
+      }
+      scale=1;
+    };
+  })();
+  this.dispose=function(){
+    scope.domElement.removeEventListener('contextmenu',onContextMenu,false);
+    scope.domElement.removeEventListener('mousedown',onMouseDown,false);
+    scope.domElement.removeEventListener('wheel',onWheel,false);
+  };
+  this.update();
+};
+THREE.OrbitControls.prototype=Object.create(THREE.EventDispatcher.prototype);
+THREE.OrbitControls.prototype.constructor=THREE.OrbitControls;
+</script>
+
+<script>
+// =============================================
+//  PLANET DATA (accurate relative orbital data)
+// =============================================
+var AU   = 80;   // 1 AU = 80 scene units
+var SUN_R = 10;  // sun radius in scene units
+
+var PLANETS = [
+  { name:'Mercury', col:'#b5b5b5', emi:'#333333', sma:0.387, ecc:0.206, inc:7.0,  period:87.97,    rad:1.8, rings:false, info:{dist:'0.39 AU', per:'88 days',   dia:'4,879 km',   spd:'47.4 km/s'} },
+  { name:'Venus',   col:'#e8cda0', emi:'#4a3000', sma:0.723, ecc:0.007, inc:3.4,  period:224.70,   rad:2.8, rings:false, info:{dist:'0.72 AU', per:'225 days',  dia:'12,104 km',  spd:'35.0 km/s'} },
+  { name:'Earth',   col:'#4fa3e0', emi:'#002244', sma:1.000, ecc:0.017, inc:0.0,  period:365.25,   rad:3.0, rings:false, info:{dist:'1.00 AU', per:'365 days',  dia:'12,742 km',  spd:'29.8 km/s'} },
+  { name:'Mars',    col:'#c1440e', emi:'#330800', sma:1.524, ecc:0.093, inc:1.9,  period:686.97,   rad:2.3, rings:false, info:{dist:'1.52 AU', per:'687 days',  dia:'6,779 km',   spd:'24.1 km/s'} },
+  { name:'Jupiter', col:'#c88b3a', emi:'#2d1200', sma:5.203, ecc:0.049, inc:1.3,  period:4332.59,  rad:7.0, rings:false, info:{dist:'5.20 AU', per:'11.9 yrs',  dia:'139,820 km', spd:'13.1 km/s'} },
+  { name:'Saturn',  col:'#e4d191', emi:'#302500', sma:9.537, ecc:0.057, inc:2.5,  period:10759.22, rad:6.0, rings:true,  info:{dist:'9.54 AU', per:'29.5 yrs',  dia:'116,460 km', spd:'9.7 km/s'}  },
+  { name:'Uranus',  col:'#7de8e8', emi:'#003838', sma:19.19, ecc:0.046, inc:0.8,  period:30688.5,  rad:4.5, rings:false, info:{dist:'19.2 AU', per:'84 yrs',    dia:'50,724 km',  spd:'6.8 km/s'}  },
+  { name:'Neptune', col:'#3f54ba', emi:'#000022', sma:30.07, ecc:0.010, inc:1.8,  period:60182.0,  rad:4.2, rings:false, info:{dist:'30.1 AU', per:'165 yrs',   dia:'49,244 km',  spd:'5.4 km/s'}  }
+];
+
+// =============================================
+//  RENDERER + SCENE + CAMERA
+// =============================================
+var renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+var scene = new THREE.Scene();
+
+var camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.5, 50000);
+camera.position.set(0, 300, 600);
+camera.lookAt(0, 0, 0);
+
+var orbitCtrl = new THREE.OrbitControls(camera, renderer.domElement);
+orbitCtrl.enableDamping = true;
+orbitCtrl.dampingFactor = 0.08;
+orbitCtrl.minDistance = 15;
+orbitCtrl.maxDistance = 12000;
+
+// ---- Stars ----
+(function(){
+  var n = 7000;
+  var pos = new Float32Array(n * 3);
+  for(var i = 0; i < n; i++){
+    var r  = 5000 + Math.random() * 5000;
+    var th = Math.random() * Math.PI * 2;
+    var ph = Math.acos(2 * Math.random() - 1);
+    pos[i*3]   = r * Math.sin(ph) * Math.cos(th);
+    pos[i*3+1] = r * Math.sin(ph) * Math.sin(th);
+    pos[i*3+2] = r * Math.cos(ph);
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0xffffff, size:1.8, sizeAttenuation:true})));
+})();
+
+// ---- Sun mesh ----
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(SUN_R, 48, 48),
+  new THREE.MeshBasicMaterial({color: 0xfff0a0})
+));
+
+// ---- Sun glow sprite ----
+var gc = document.createElement('canvas');
+gc.width = gc.height = 256;
+var gx = gc.getContext('2d');
+var gg = gx.createRadialGradient(128,128,0,128,128,128);
+gg.addColorStop(0,   'rgba(255,240,100,1)');
+gg.addColorStop(0.15,'rgba(255,200,50,0.7)');
+gg.addColorStop(0.45,'rgba(255,130,0,0.2)');
+gg.addColorStop(1,   'rgba(0,0,0,0)');
+gx.fillStyle = gg;
+gx.fillRect(0, 0, 256, 256);
+var glowSpr = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: new THREE.CanvasTexture(gc),
+  blending: THREE.AdditiveBlending,
+  transparent: true,
+  depthWrite: false
+}));
+glowSpr.scale.set(SUN_R * 10, SUN_R * 10, 1);
+scene.add(glowSpr);
+
+// ---- Lights ----
+scene.add(new THREE.PointLight(0xffffff, 2.0, 0, 1.3));
+scene.add(new THREE.AmbientLight(0x334466, 1.2));
+
+// ---- Label sprite helper ----
+function makeLabel(text){
+  var c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  var ctx = c.getContext('2d');
+  ctx.font = 'bold 26px Segoe UI,Arial';
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,1)';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, 128, 44);
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c),
+    transparent: true,
+    depthWrite: false
+  }));
+  sp.scale.set(16, 4, 1);
+  return sp;
+}
+
+// ---- Orbit ellipse line helper ----
+function makeOrbitLine(sma, ecc){
+  var a = sma * AU;
+  var b = a * Math.sqrt(1 - ecc * ecc);
+  var pts = [];
+  for(var i = 0; i <= 256; i++){
+    var t = (i / 256) * Math.PI * 2;
+    pts.push(new THREE.Vector3(a*Math.cos(t) - a*ecc, 0, b*Math.sin(t)));
+  }
+  var g = new THREE.BufferGeometry().setFromPoints(pts);
+  return new THREE.Line(g, new THREE.LineBasicMaterial({color:0x334466, transparent:true, opacity:0.5}));
+}
+
+// ---- Build planet objects ----
+var planetObjs = [];
+PLANETS.forEach(function(pd){
+  // Planet mesh (child of scene, positioned directly in world space)
+  var mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(pd.rad, 40, 40),
+    new THREE.MeshPhongMaterial({color: pd.col, emissive: pd.emi, shininess: 40})
+  );
+  scene.add(mesh);
+
+  // Saturn rings
+  if(pd.rings){
+    var rg = new THREE.RingGeometry(pd.rad * 1.4, pd.rad * 2.5, 72);
+    var ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({
+      color: 0xc8b060, side: THREE.DoubleSide, transparent: true, opacity: 0.7
+    }));
+    ring.rotation.x = Math.PI / 2.4;
+    mesh.add(ring);
+  }
+
+  // Planet label
+  var label = makeLabel(pd.name);
+  label.position.set(0, pd.rad + 4, 0);
+  mesh.add(label);
+
+  // Orbit line inside a pivot tilted by orbital inclination
+  var pivot = new THREE.Object3D();
+  pivot.rotation.x = pd.inc * (Math.PI / 180);
+  scene.add(pivot);
+  var orbitLine = makeOrbitLine(pd.sma, pd.ecc);
+  pivot.add(orbitLine);
+
+  planetObjs.push({
+    pd: pd,
+    mesh: mesh,
+    orbitLine: orbitLine,
+    label: label,
+    M0: Math.random() * Math.PI * 2   // random starting mean anomaly
+  });
+});
+
+// ---- Build legend ----
+var legEl = document.getElementById('legItems');
+PLANETS.forEach(function(pd){
+  var d = document.createElement('div');
+  d.className = 'li';
+  d.innerHTML = '<div class="ld" style="background:'+pd.col+';box-shadow:0 0 5px '+pd.col+'"></div><span>'+pd.name+'</span>';
+  legEl.appendChild(d);
+});
+
+// =============================================
+//  SIMULATION STATE
+// =============================================
+var paused = false;
+var simTime = 0;
+var lastTS = null;
+var showOrbits = true;
+var showLabels = true;
+var focusedObj = null;
+var speedMult = 1.0;
+
+// Kepler eccentric anomaly solver
+function solveKepler(M, e){
+  var E = M;
+  for(var i = 0; i < 12; i++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E;
+}
+
+// Map slider 0-100 to speed 0.1x - 1000x (log scale)
+function sliderToSpeed(v){ return v === 0 ? 0 : Math.pow(10, (v/100)*4 - 1); }
+
+var spdSlider = document.getElementById('spdSlider');
+var spdVal    = document.getElementById('spdVal');
+var zoomSl    = document.getElementById('zoomSlider');
+var zoomVl    = document.getElementById('zoomVal');
+var tiltSl    = document.getElementById('tiltSlider');
+var tiltVl    = document.getElementById('tiltVal');
+var flab      = document.getElementById('flab');
+var tip       = document.getElementById('tip');
+
+speedMult = sliderToSpeed(18);
+spdVal.textContent = speedMult.toFixed(2) + 'x';
+
+spdSlider.addEventListener('input', function(){
+  speedMult = sliderToSpeed(+spdSlider.value);
+  spdVal.textContent = (speedMult < 10 ? speedMult.toFixed(2) : Math.round(speedMult)) + 'x';
+});
+
+zoomSl.addEventListener('input', function(){
+  var z = +zoomSl.value;
+  zoomVl.textContent = z;
+  var d = camera.position.length();
+  if(d > 0) camera.position.multiplyScalar(z / d);
+  orbitCtrl.update();
+});
+
+tiltSl.addEventListener('input', function(){
+  var t = +tiltSl.value;
+  tiltVl.textContent = t + ' deg';
+  var d  = camera.position.length();
+  var az = Math.atan2(camera.position.x, camera.position.z);
+  var el = t * (Math.PI / 180);
+  camera.position.set(
+    d * Math.sin(az) * Math.cos(el),
+    d * Math.sin(el),
+    d * Math.cos(az) * Math.cos(el)
+  );
+  camera.lookAt(orbitCtrl.target);
+  orbitCtrl.update();
+});
+
+// ---- Raycaster for hover/click ----
+var raycaster = new THREE.Raycaster();
+var mouse = new THREE.Vector2();
+var hovered = null;
+
+renderer.domElement.addEventListener('mousemove', function(e){
+  mouse.x =  (e.clientX / window.innerWidth)  * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  var meshes = planetObjs.map(function(p){ return p.mesh; });
+  var hits = raycaster.intersectObjects(meshes, false);
+  if(hits.length > 0){
+    var idx = meshes.indexOf(hits[0].object);
+    hovered = planetObjs[idx];
+    var info = hovered.pd.info;
+    document.getElementById('tName').textContent = hovered.pd.name;
+    document.getElementById('tDist').textContent = 'Distance: ' + info.dist;
+    document.getElementById('tPer').textContent  = 'Period: '   + info.per;
+    document.getElementById('tDia').textContent  = 'Diameter: ' + info.dia;
+    document.getElementById('tSpd').textContent  = 'Orb.Speed: '+ info.spd;
+    tip.style.display = 'block';
+    tip.style.left = (e.clientX + 16) + 'px';
+    tip.style.top  = (e.clientY - 8)  + 'px';
+    document.body.style.cursor = 'pointer';
+  } else {
+    hovered = null;
+    tip.style.display = 'none';
+    document.body.style.cursor = 'default';
+  }
+});
+
+renderer.domElement.addEventListener('click', function(){
+  if(hovered){
+    focusedObj = hovered;
+    flab.textContent = 'Focused: ' + focusedObj.pd.name;
+    flab.style.display = 'block';
+  }
+});
+
+renderer.domElement.addEventListener('dblclick', function(){
+  focusedObj = null;
+  flab.style.display = 'none';
+  orbitCtrl.target.set(0, 0, 0);
+});
+
+// =============================================
+//  MAIN ANIMATION LOOP
+// =============================================
+function animate(ts){
+  requestAnimationFrame(animate);
+
+  var dt = (lastTS === null) ? 16 : (ts - lastTS);
+  lastTS = ts;
+
+  if(!paused){
+    // Advance simulation time (in Earth days)
+    simTime += dt * speedMult * 0.05;
+
+    planetObjs.forEach(function(p){
+      var pd = p.pd;
+      var a  = pd.sma * AU;
+      var e  = pd.ecc;
+      var b  = a * Math.sqrt(1 - e * e);
+
+      // Mean motion (radians per sim-day)
+      var n = (2 * Math.PI) / pd.period;
+      var M = (p.M0 + n * simTime) % (2 * Math.PI);
+
+      // Solve Kepler's equation for eccentric anomaly
+      var E = solveKepler(M, e);
+
+      // Position in orbital plane (X = along major axis, Z = perpendicular)
+      var px = a * (Math.cos(E) - e);
+      var pz = b * Math.sin(E);
+
+      // Apply orbital inclination (tilt around X axis into 3D)
+      var inc = pd.inc * (Math.PI / 180);
+      p.mesh.position.set(px, pz * Math.sin(inc), pz * Math.cos(inc));
+
+      // Slow self-spin
+      p.mesh.rotation.y += 0.003;
+    });
+  }
+
+  // Smoothly follow focused planet
+  if(focusedObj){
+    var wp = new THREE.Vector3();
+    focusedObj.mesh.getWorldPosition(wp);
+    orbitCtrl.target.lerp(wp, 0.06);
+  }
+
+  // Visibility toggles
+  planetObjs.forEach(function(p){
+    p.orbitLine.visible = showOrbits;
+    p.label.visible     = showLabels;
+  });
+
+  orbitCtrl.update();
+  renderer.render(scene, camera);
+}
+
+animate(0);
+
+// =============================================
+//  UI BUTTON CALLBACKS
+// =============================================
+function togglePause(){
+  paused = !paused;
+  var b = document.getElementById('btnPause');
+  b.textContent = paused ? 'Play' : 'Pause';
+  b.classList.toggle('on', paused);
+  if(!paused) lastTS = null;
+}
+
+function resetView(){
+  focusedObj = null;
+  flab.style.display = 'none';
+  orbitCtrl.target.set(0, 0, 0);
+  camera.position.set(0, 300, 600);
+  camera.lookAt(0, 0, 0);
+  orbitCtrl.update();
+  tiltSl.value = 28; tiltVl.textContent = '28 deg';
+  zoomSl.value = 600; zoomVl.textContent = '600';
+}
+
+function toggleOrbits(){
+  showOrbits = !showOrbits;
+  document.getElementById('btnOrb').classList.toggle('on', showOrbits);
+}
+
+function toggleLabels(){
+  showLabels = !showLabels;
+  document.getElementById('btnLbl').classList.toggle('on', showLabels);
+}
+
+function topView(){
+  var d = camera.position.length();
+  camera.position.set(0, d, 0.01);
+  camera.lookAt(0, 0, 0);
+  tiltSl.value = 89; tiltVl.textContent = '89 deg';
+  orbitCtrl.update();
+}
+
+window.addEventListener('resize', function(){
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
