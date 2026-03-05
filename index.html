@@ -71,7 +71,7 @@
   </div>
   <div class="row">
     <span class="lbl">&#128301; Zoom</span>
-    <input type="range" id="zoomSlider" min="80" max="3000" value="600" step="10"/>
+    <input type="range" id="zoomSlider" min="80" max="3000" value="600" step="10" style="direction:rtl"/>
     <span class="val" id="zoomVal">600</span>
   </div>
   <div class="row">
@@ -612,6 +612,7 @@ function resetView(){
   orbitCtrl.update();
   tiltSl.value = 28; tiltVl.textContent = '28 deg';
   zoomSl.value = 600; zoomVl.textContent = '600';
+  var d2 = camera.position.length(); if(d2 > 0) camera.position.multiplyScalar(600 / d2);
 }
 
 function toggleOrbits(){
