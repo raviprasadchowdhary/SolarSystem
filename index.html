@@ -87,6 +87,7 @@
   <div class="brow" style="margin-top:8px">
     <button id="btnOrb" class="on" onclick="toggleOrbits()">Orbits</button>
     <button id="btnLbl" class="on" onclick="toggleLabels()">Labels</button>
+    <button id="btnMoon" class="on" onclick="toggleMoons()">Moons</button>
     <button onclick="topView()">Top View</button>
   </div>
 </div>
@@ -281,6 +282,46 @@ var PLANETS = [
 ];
 
 // =============================================
+//  MOON DATA  (dist = scene units from planet center, period = Earth days)
+//  inc = inclination to planet equator (deg), col = colour
+// =============================================
+var MOONS = {
+  'Earth': [
+    { name:'Moon',     col:'#ccccaa', rad:0.8,  dist:12,  period:27.32,  inc:5.1  }
+  ],
+  'Mars': [
+    { name:'Phobos',   col:'#aa8866', rad:0.28, dist:5.5, period:0.319,  inc:1.1  },
+    { name:'Deimos',   col:'#998877', rad:0.22, dist:8.5, period:1.263,  inc:1.8  }
+  ],
+  'Jupiter': [
+    { name:'Io',       col:'#e8d44d', rad:0.85, dist:18,  period:1.769,  inc:0.04 },
+    { name:'Europa',   col:'#c8d8e8', rad:0.72, dist:24,  period:3.551,  inc:0.47 },
+    { name:'Ganymede', col:'#9999aa', rad:1.05, dist:33,  period:7.155,  inc:0.18 },
+    { name:'Callisto', col:'#667788', rad:0.95, dist:44,  period:16.69,  inc:0.19 }
+  ],
+  'Saturn': [
+    { name:'Mimas',    col:'#ccbbbb', rad:0.28, dist:14,  period:0.942,  inc:1.57 },
+    { name:'Enceladus',col:'#eeeeff', rad:0.32, dist:17,  period:1.370,  inc:0.02 },
+    { name:'Tethys',   col:'#bbbbcc', rad:0.42, dist:20,  period:1.888,  inc:1.09 },
+    { name:'Dione',    col:'#aabbcc', rad:0.44, dist:24,  period:2.737,  inc:0.02 },
+    { name:'Rhea',     col:'#bbccdd', rad:0.52, dist:30,  period:4.518,  inc:0.35 },
+    { name:'Titan',    col:'#e8a020', rad:0.95, dist:48,  period:15.95,  inc:0.33 },
+    { name:'Iapetus',  col:'#887766', rad:0.48, dist:80,  period:79.33,  inc:15.47}
+  ],
+  'Uranus': [
+    { name:'Miranda',  col:'#bbbbcc', rad:0.28, dist:13,  period:1.413,  inc:4.22 },
+    { name:'Ariel',    col:'#ccccdd', rad:0.38, dist:17,  period:2.520,  inc:0.04 },
+    { name:'Umbriel',  col:'#778899', rad:0.37, dist:22,  period:4.144,  inc:0.13 },
+    { name:'Titania',  col:'#aabbcc', rad:0.45, dist:30,  period:8.706,  inc:0.08 },
+    { name:'Oberon',   col:'#9999aa', rad:0.43, dist:38,  period:13.46,  inc:0.07 }
+  ],
+  'Neptune': [
+    { name:'Triton',   col:'#99aacc', rad:0.65, dist:16,  period:5.877,  inc:157.0},
+    { name:'Nereid',   col:'#aabbbb', rad:0.22, dist:55,  period:360.14, inc:7.23 }
+  ]
+};
+
+// =============================================
 //  RENDERER + SCENE + CAMERA
 // =============================================
 var renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -445,6 +486,77 @@ PLANETS.forEach(function(pd){
   });
 });
 
+// ---- Moon circular orbit ring (local to planet) ----
+function makeMoonOrbitRing(dist, inc){
+  var pts = [];
+  var I = inc * Math.PI / 180;
+  for(var i = 0; i <= 128; i++){
+    var t = (i / 128) * Math.PI * 2;
+    // orbit in XZ plane tilted by inclination around X
+    pts.push(new THREE.Vector3(
+      dist * Math.cos(t),
+      dist * Math.sin(t) * Math.sin(I),
+      dist * Math.sin(t) * Math.cos(I)
+    ));
+  }
+  var g = new THREE.BufferGeometry().setFromPoints(pts);
+  return new THREE.Line(g, new THREE.LineBasicMaterial({color:0x445566, transparent:true, opacity:0.4}));
+}
+
+function makeMoonLabel(text){
+  var c = document.createElement('canvas');
+  c.width = 200; c.height = 48;
+  var ctx = c.getContext('2d');
+  ctx.font = '18px Segoe UI,Arial';
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,1)';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#aaccee';
+  ctx.fillText(text, 100, 32);
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(c),
+    transparent: true,
+    depthWrite: false
+  }));
+  sp.scale.set(10, 2.4, 1);
+  return sp;
+}
+
+// ---- Build moon objects (stored per planet) ----
+var moonObjs = [];   // flat list of all moon objects
+var showMoons = true;
+
+planetObjs.forEach(function(p){
+  var moonList = MOONS[p.pd.name];
+  if(!moonList) return;
+  p.moons = [];
+  moonList.forEach(function(md){
+    var mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(md.rad, 20, 20),
+      new THREE.MeshPhongMaterial({color: md.col, emissive: '#111', shininess: 20})
+    );
+    scene.add(mesh);
+
+    var label = makeMoonLabel(md.name);
+    label.position.set(0, md.rad + 1.5, 0);
+    mesh.add(label);
+
+    var orbitRing = makeMoonOrbitRing(md.dist, md.inc);
+    scene.add(orbitRing);
+
+    var mo = {
+      md: md,
+      mesh: mesh,
+      label: label,
+      orbitRing: orbitRing,
+      parentObj: p,
+      angle: Math.random() * Math.PI * 2
+    };
+    p.moons.push(mo);
+    moonObjs.push(mo);
+  });
+});
+
 // ---- Build legend ----
 var legEl = document.getElementById('legItems');
 PLANETS.forEach(function(pd){
@@ -524,17 +636,35 @@ renderer.domElement.addEventListener('mousemove', function(e){
   mouse.x =  (e.clientX / window.innerWidth)  * 2 - 1;
   mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
-  var meshes = planetObjs.map(function(p){ return p.mesh; });
-  var hits = raycaster.intersectObjects(meshes, false);
+
+  var planetMeshes = planetObjs.map(function(p){ return p.mesh; });
+  var moonMeshes   = moonObjs.map(function(m){ return m.mesh; });
+  var allMeshes    = planetMeshes.concat(moonMeshes);
+  var hits = raycaster.intersectObjects(allMeshes, false);
+
   if(hits.length > 0){
-    var idx = meshes.indexOf(hits[0].object);
-    hovered = planetObjs[idx];
-    var info = hovered.pd.info;
-    document.getElementById('tName').textContent = hovered.pd.name;
-    document.getElementById('tDist').textContent = 'Distance: ' + info.dist;
-    document.getElementById('tPer').textContent  = 'Period: '   + info.per;
-    document.getElementById('tDia').textContent  = 'Diameter: ' + info.dia;
-    document.getElementById('tSpd').textContent  = 'Orb.Speed: '+ info.spd;
+    var hitMesh = hits[0].object;
+    var pIdx = planetMeshes.indexOf(hitMesh);
+    var mIdx = moonMeshes.indexOf(hitMesh);
+    var name, dist, per, dia, spd;
+    if(pIdx >= 0){
+      hovered = planetObjs[pIdx];
+      var info = hovered.pd.info;
+      name=hovered.pd.name; dist=info.dist; per=info.per; dia=info.dia; spd=info.spd;
+    } else {
+      var mo = moonObjs[mIdx];
+      hovered = mo.parentObj;
+      name = mo.md.name + ' (moon of ' + mo.parentObj.pd.name + ')';
+      dist = mo.md.dist.toFixed(1) + ' scene units';
+      per  = mo.md.period < 1 ? (mo.md.period*24).toFixed(1)+' hrs' : mo.md.period.toFixed(2)+' days';
+      dia  = (mo.md.rad * 2).toFixed(1) + ' (scaled)';
+      spd  = mo.md.inc.toFixed(1) + '° incl.';
+    }
+    document.getElementById('tName').textContent = name;
+    document.getElementById('tDist').textContent = 'Distance: ' + dist;
+    document.getElementById('tPer').textContent  = 'Period: '   + per;
+    document.getElementById('tDia').textContent  = 'Diameter: ' + dia;
+    document.getElementById('tSpd').textContent  = 'Inclination: ' + spd;
     tip.style.display = 'block';
     tip.style.left = (e.clientX + 16) + 'px';
     tip.style.top  = (e.clientY - 8)  + 'px';
@@ -593,6 +723,21 @@ function animate(ts){
       // Slow self-spin
       p.mesh.rotation.y += 0.003;
     });
+
+    // Animate moons
+    moonObjs.forEach(function(mo){
+      var md = mo.md;
+      var n  = (2 * Math.PI) / md.period;   // rad / sim-day
+      mo.angle = (mo.angle + n * dt * speedMult * 0.05) % (Math.PI * 2);
+      var I = md.inc * Math.PI / 180;
+      var px = md.dist * Math.cos(mo.angle);
+      var py = md.dist * Math.sin(mo.angle) * Math.sin(I);
+      var pz = md.dist * Math.sin(mo.angle) * Math.cos(I);
+      var parentPos = mo.parentObj.mesh.position;
+      mo.mesh.position.set(parentPos.x + px, parentPos.y + py, parentPos.z + pz);
+      // Update moon orbit ring position to follow planet
+      mo.orbitRing.position.copy(parentPos);
+    });
   }
 
   // Smoothly follow focused planet
@@ -606,6 +751,11 @@ function animate(ts){
   planetObjs.forEach(function(p){
     p.orbitLine.visible = showOrbits;
     p.label.visible     = showLabels;
+  });
+  moonObjs.forEach(function(mo){
+    mo.mesh.visible      = showMoons;
+    mo.label.visible     = showMoons && showLabels;
+    mo.orbitRing.visible = showMoons && showOrbits;
   });
 
   orbitCtrl.update();
@@ -647,6 +797,11 @@ function resetView(){
   tiltSl.value = 28; tiltVl.textContent = '28 deg';
   zoomSl.value = 600; zoomVl.textContent = '600';
   var d2 = camera.position.length(); if(d2 > 0) camera.position.multiplyScalar(600 / d2);
+}
+
+function toggleMoons(){
+  showMoons = !showMoons;
+  document.getElementById('btnMoon').classList.toggle('on', showMoons);
 }
 
 function toggleOrbits(){
