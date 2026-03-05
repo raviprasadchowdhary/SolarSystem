@@ -587,6 +587,18 @@ function animate(ts){
   });
 
   orbitCtrl.update();
+
+  // Sync slider UI with actual camera state (updated by mouse/scroll/touch)
+  var camDist = camera.position.length();
+  var clampedDist = Math.max(80, Math.min(3000, Math.round(camDist)));
+  zoomSl.value = clampedDist;
+  zoomVl.textContent = clampedDist;
+
+  var camTilt = Math.round(Math.asin(Math.max(-1, Math.min(1, camera.position.y / camDist))) * (180 / Math.PI));
+  camTilt = Math.max(5, Math.min(89, camTilt));
+  tiltSl.value = camTilt;
+  tiltVl.textContent = camTilt + ' deg';
+
   renderer.render(scene, camera);
 }
 
