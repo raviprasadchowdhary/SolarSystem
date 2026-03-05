@@ -268,14 +268,16 @@ var AU   = 80;   // 1 AU = 80 scene units
 var SUN_R = 10;  // sun radius in scene units
 
 var PLANETS = [
-  { name:'Mercury', col:'#b5b5b5', emi:'#333333', sma:0.387, ecc:0.206, inc:7.0,  period:87.97,    rad:1.8, rings:false, info:{dist:'0.39 AU', per:'88 days',   dia:'4,879 km',   spd:'47.4 km/s'} },
-  { name:'Venus',   col:'#e8cda0', emi:'#4a3000', sma:0.723, ecc:0.007, inc:3.4,  period:224.70,   rad:2.8, rings:false, info:{dist:'0.72 AU', per:'225 days',  dia:'12,104 km',  spd:'35.0 km/s'} },
-  { name:'Earth',   col:'#4fa3e0', emi:'#002244', sma:1.000, ecc:0.017, inc:0.0,  period:365.25,   rad:3.0, rings:false, info:{dist:'1.00 AU', per:'365 days',  dia:'12,742 km',  spd:'29.8 km/s'} },
-  { name:'Mars',    col:'#c1440e', emi:'#330800', sma:1.524, ecc:0.093, inc:1.9,  period:686.97,   rad:2.3, rings:false, info:{dist:'1.52 AU', per:'687 days',  dia:'6,779 km',   spd:'24.1 km/s'} },
-  { name:'Jupiter', col:'#c88b3a', emi:'#2d1200', sma:5.203, ecc:0.049, inc:1.3,  period:4332.59,  rad:7.0, rings:false, info:{dist:'5.20 AU', per:'11.9 yrs',  dia:'139,820 km', spd:'13.1 km/s'} },
-  { name:'Saturn',  col:'#e4d191', emi:'#302500', sma:9.537, ecc:0.057, inc:2.5,  period:10759.22, rad:6.0, rings:true,  info:{dist:'9.54 AU', per:'29.5 yrs',  dia:'116,460 km', spd:'9.7 km/s'}  },
-  { name:'Uranus',  col:'#7de8e8', emi:'#003838', sma:19.19, ecc:0.046, inc:0.8,  period:30688.5,  rad:4.5, rings:false, info:{dist:'19.2 AU', per:'84 yrs',    dia:'50,724 km',  spd:'6.8 km/s'}  },
-  { name:'Neptune', col:'#3f54ba', emi:'#000022', sma:30.07, ecc:0.010, inc:1.8,  period:60182.0,  rad:4.2, rings:false, info:{dist:'30.1 AU', per:'165 yrs',   dia:'49,244 km',  spd:'5.4 km/s'}  }
+  // sma=semi-major axis (AU), ecc=eccentricity, inc=inclination (deg)
+  // Om=longitude of ascending node (deg), om=argument of perihelion (deg)  — J2000 values
+  { name:'Mercury', col:'#b5b5b5', emi:'#333333', sma:0.387, ecc:0.206, inc:7.005, Om:48.331,  om:29.124,  period:87.97,    rad:1.8, rings:false, info:{dist:'0.39 AU', per:'88 days',   dia:'4,879 km',   spd:'47.4 km/s'} },
+  { name:'Venus',   col:'#e8cda0', emi:'#4a3000', sma:0.723, ecc:0.007, inc:3.395, Om:76.680,  om:54.884,  period:224.70,   rad:2.8, rings:false, info:{dist:'0.72 AU', per:'225 days',  dia:'12,104 km',  spd:'35.0 km/s'} },
+  { name:'Earth',   col:'#4fa3e0', emi:'#002244', sma:1.000, ecc:0.017, inc:0.000, Om:174.873, om:288.064, period:365.25,   rad:3.0, rings:false, info:{dist:'1.00 AU', per:'365 days',  dia:'12,742 km',  spd:'29.8 km/s'} },
+  { name:'Mars',    col:'#c1440e', emi:'#330800', sma:1.524, ecc:0.093, inc:1.850, Om:49.558,  om:286.502, period:686.97,   rad:2.3, rings:false, info:{dist:'1.52 AU', per:'687 days',  dia:'6,779 km',   spd:'24.1 km/s'} },
+  { name:'Jupiter', col:'#c88b3a', emi:'#2d1200', sma:5.203, ecc:0.049, inc:1.304, Om:100.464, om:273.867, period:4332.59,  rad:7.0, rings:false, info:{dist:'5.20 AU', per:'11.9 yrs',  dia:'139,820 km', spd:'13.1 km/s'} },
+  { name:'Saturn',  col:'#e4d191', emi:'#302500', sma:9.537, ecc:0.057, inc:2.485, Om:113.665, om:339.392, period:10759.22, rad:6.0, rings:true,  info:{dist:'9.54 AU', per:'29.5 yrs',  dia:'116,460 km', spd:'9.7 km/s'}  },
+  { name:'Uranus',  col:'#7de8e8', emi:'#003838', sma:19.19, ecc:0.046, inc:0.773, Om:74.006,  om:96.999,  period:30688.5,  rad:4.5, rings:false, info:{dist:'19.2 AU', per:'84 yrs',    dia:'50,724 km',  spd:'6.8 km/s'}  },
+  { name:'Neptune', col:'#3f54ba', emi:'#000022', sma:30.07, ecc:0.010, inc:1.770, Om:131.784, om:276.340, period:60182.0,  rad:4.2, rings:false, info:{dist:'30.1 AU', per:'165 yrs',   dia:'49,244 km',  spd:'5.4 km/s'}  }
 ];
 
 // =============================================
@@ -365,14 +367,41 @@ function makeLabel(text){
   return sp;
 }
 
-// ---- Orbit ellipse line helper ----
-function makeOrbitLine(sma, ecc){
-  var a = sma * AU;
-  var b = a * Math.sqrt(1 - ecc * ecc);
+// ---- Orbital position helper: eccentric anomaly -> 3D world position ----
+// Uses full Keplerian rotation: R3(-Om) * R1(-inc) * R3(-om)
+function orbitalToWorld(E, a, e, inc, Om, om){
+  var b   = a * Math.sqrt(1 - e*e);
+  // position in orbital plane
+  var xOrb = a*(Math.cos(E) - e);
+  var zOrb = b*Math.sin(E);
+  // convert angles to radians
+  var I  = inc * Math.PI/180;
+  var W  = Om  * Math.PI/180;  // longitude of ascending node
+  var w  = om  * Math.PI/180;  // argument of perihelion
+  // rotate by argument of perihelion (in-plane)
+  var xP = xOrb*Math.cos(w) - zOrb*Math.sin(w);
+  var yP = xOrb*Math.sin(w) + zOrb*Math.cos(w);
+  // rotate by inclination around X
+  var xI = xP;
+  var yI = yP*Math.cos(I);
+  var zI = yP*Math.sin(I);
+  // rotate by longitude of ascending node around Y (ecliptic Z maps to our Y-up scene)
+  var xW =  xI*Math.cos(W) + zI*Math.sin(W);
+  var yW =  yI;
+  var zW = -xI*Math.sin(W) + zI*Math.cos(W);
+  return new THREE.Vector3(xW, yW, zW);
+}
+
+// ---- Orbit ellipse line helper (uses full 3D rotation) ----
+function makeOrbitLine(pd){
+  var a = pd.sma * AU;
+  var e = pd.ecc;
   var pts = [];
   for(var i = 0; i <= 256; i++){
-    var t = (i / 256) * Math.PI * 2;
-    pts.push(new THREE.Vector3(a*Math.cos(t) - a*ecc, 0, b*Math.sin(t)));
+    var t = (i/256)*Math.PI*2;
+    // Use eccentric anomaly directly as parameter around ellipse
+    var v = orbitalToWorld(t, a, e, pd.inc, pd.Om, pd.om);
+    pts.push(v);
   }
   var g = new THREE.BufferGeometry().setFromPoints(pts);
   return new THREE.Line(g, new THREE.LineBasicMaterial({color:0x334466, transparent:true, opacity:0.5}));
@@ -403,12 +432,9 @@ PLANETS.forEach(function(pd){
   label.position.set(0, pd.rad + 4, 0);
   mesh.add(label);
 
-  // Orbit line inside a pivot tilted by orbital inclination
-  var pivot = new THREE.Object3D();
-  pivot.rotation.x = pd.inc * (Math.PI / 180);
-  scene.add(pivot);
-  var orbitLine = makeOrbitLine(pd.sma, pd.ecc);
-  pivot.add(orbitLine);
+  // Orbit line in world space using full 3D Keplerian rotation
+  var orbitLine = makeOrbitLine(pd);
+  scene.add(orbitLine);
 
   planetObjs.push({
     pd: pd,
@@ -560,13 +586,9 @@ function animate(ts){
       // Solve Kepler's equation for eccentric anomaly
       var E = solveKepler(M, e);
 
-      // Position in orbital plane (X = along major axis, Z = perpendicular)
-      var px = a * (Math.cos(E) - e);
-      var pz = b * Math.sin(E);
-
-      // Apply orbital inclination (tilt around X axis into 3D)
-      var inc = pd.inc * (Math.PI / 180);
-      p.mesh.position.set(px, pz * Math.sin(inc), pz * Math.cos(inc));
+      // Full 3D Keplerian position (inclination + ascending node + perihelion argument)
+      var pos3d = orbitalToWorld(E, a, e, pd.inc, pd.Om, pd.om);
+      p.mesh.position.copy(pos3d);
 
       // Slow self-spin
       p.mesh.rotation.y += 0.003;
